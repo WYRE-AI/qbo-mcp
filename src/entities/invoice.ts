@@ -8,7 +8,7 @@
 
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { attachInvoiceCard } from "../card.builder.js";
-import { getClient } from "../utils/client.js";
+import { getClient, type QboClient } from "../utils/client.js";
 import { elicitText } from "../utils/elicitation.js";
 import { assertQboId } from "../utils/qbo-ids.js";
 import {
@@ -79,7 +79,8 @@ const invoiceUpdateFields: EntityField[] = invoiceFields.map((field) =>
  * invoices are refused unless the caller explicitly confirms.
  */
 async function guardPaidInvoiceVoid(
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  client: QboClient
 ): Promise<ToolResult | null> {
   const invoiceId = assertQboId(args.invoiceId, "invoiceId");
   const syncToken = assertQboId(args.SyncToken, "SyncToken");
@@ -92,7 +93,7 @@ async function guardPaidInvoiceVoid(
       `Cannot verify payment state for invoice ${invoiceId}, refusing to void. ${reason}`
     );
 
-  const response = (await getClient().get(
+  const response = (await client.get(
     `invoice/${encodeURIComponent(invoiceId)}`
   )) as unknown;
   if (typeof response !== "object" || response === null) {

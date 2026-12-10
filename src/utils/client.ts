@@ -68,7 +68,7 @@ export class QboApiError extends Error {
 /**
  * QuickBooks Online REST client with Bearer token authentication
  */
-class QboClient {
+export class QboClient {
   private config: QboClientConfig;
   private baseUrl: string;
 

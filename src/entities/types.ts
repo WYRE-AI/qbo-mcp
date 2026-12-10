@@ -9,6 +9,7 @@
  */
 
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { QboClient } from "../utils/client.js";
 
 export type EntityFieldType = "string" | "number" | "object" | "array" | "boolean";
 
@@ -69,10 +70,13 @@ export interface UpdateOp {
   /**
    * Optional hook run before the sparse update is posted. Return a ToolResult
    * to short-circuit (e.g. an error), an object of fields to merge into the
-   * body, or null to post unchanged.
+   * body, or null to post unchanged. `client` is the one client resolved for
+   * this tool call; any read here must use it so the read and the write hit
+   * the same company.
    */
   prepare?: (
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    client: QboClient
   ) => Promise<ToolResult | { fields: Record<string, unknown> } | null>;
 }
 
@@ -102,9 +106,14 @@ export interface VoidOp {
   extraProperties?: Record<string, object>;
   /**
    * Runs before the void is posted. Return a ToolResult to refuse the void
-   * (nothing is posted), or null to proceed.
+   * (nothing is posted), or null to proceed. `client` is the one client
+   * resolved for this tool call; the void is posted with the same client, so
+   * the guard's read and the write hit the same company.
    */
-  guard?: (args: Record<string, unknown>) => Promise<ToolResult | null>;
+  guard?: (
+    args: Record<string, unknown>,
+    client: QboClient
+  ) => Promise<ToolResult | null>;
 }
 
 export interface SearchOp {

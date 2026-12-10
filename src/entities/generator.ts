@@ -270,12 +270,15 @@ function builtinHandlers(config: EntityConfig): Map<string, Handler> {
       for (const k of fieldNames) {
         if (args[k] !== undefined) body[k] = args[k];
       }
+      // Resolve the client once per call: in env mode getClient() re-reads
+      // QBO_CREDENTIALS_FILE, so a second call could target another company.
+      const client = getClient();
       if (prepare) {
-        const prepared = await prepare(args);
+        const prepared = await prepare(args, client);
         if (prepared && "content" in prepared) return prepared;
         if (prepared) Object.assign(body, prepared.fields);
       }
-      const result = await getClient().post(path, body);
+      const result = await client.post(path, body);
       return jsonText(result);
     });
   }
@@ -294,11 +297,13 @@ function builtinHandlers(config: EntityConfig): Map<string, Handler> {
         SyncToken: assertQboId(args.SyncToken, "SyncToken"),
         sparse: true,
       };
+      // One client for the guard read and the void POST (see update above).
+      const client = getClient();
       if (guard) {
-        const refusal = await guard(args);
+        const refusal = await guard(args, client);
         if (refusal) return refusal;
       }
-      const result = await getClient().post(path, body, params);
+      const result = await client.post(path, body, params);
       return jsonText(result);
     });
   }

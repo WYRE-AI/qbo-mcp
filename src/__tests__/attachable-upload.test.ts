@@ -144,6 +144,13 @@ describe("qbo_attachables_upload handler", () => {
     expect(postMultipart.mock.calls[0]?.[0]).toBe("upload");
   });
 
+  it("uploads a product photo attached to an Item", async () => {
+    const result = await upload({ attachToType: "Item", attachToId: "5" });
+    expect(result.isError).toBeUndefined();
+    expect(postMultipart).toHaveBeenCalledTimes(1);
+    expect(ATTACHABLE_ENTITY_TYPES).toContain("Item");
+  });
+
   it("restricts the schema enum to the allow-list", () => {
     const props = (uploadTool().inputSchema.properties ?? {}) as Record<
       string,

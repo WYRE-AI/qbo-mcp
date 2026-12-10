@@ -6,7 +6,6 @@
  * PHP SDK; `?operation=void` does not void a Payment.
  */
 
-import { getClient } from "../utils/client.js";
 import { assertQboId } from "../utils/qbo-ids.js";
 import type { EntityConfig, EntityField } from "./types.js";
 
@@ -76,11 +75,11 @@ export const paymentConfig: EntityConfig = {
     fields: paymentUpdateFields,
     note: "When Line is sent without CustomerRef, the tool reads the payment and resends its existing CustomerRef, because QuickBooks rejects a Line change without it. Sending Line replaces all existing lines on the payment, so include every line you want to keep.",
     // QBO returns 400 code 2020 for a Line change without CustomerRef.
-    prepare: async (args) => {
+    prepare: async (args, client) => {
       if (args.Line === undefined || args.CustomerRef !== undefined) return null;
       const paymentId = assertQboId(args.paymentId, "paymentId");
       assertQboId(args.SyncToken, "SyncToken");
-      const response = (await getClient().get(
+      const response = (await client.get(
         `payment/${encodeURIComponent(paymentId)}`
       )) as {
         Payment?: { Id?: string; CustomerRef?: { value?: string; name?: string } };

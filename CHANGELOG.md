@@ -17,7 +17,16 @@ manually maintained on feature branches and gets folded into the next release.
   `attachToType` and `attachToId` must be given together (empty string counts as
   not given), `attachToType` must be one of the new `ATTACHABLE_ENTITY_TYPES`
   allow-list (also an `enum` in the input schema), and `attachToId` must be a
-  numeric id.
+  numeric id. The allow-list includes `Item`, so product photos can still be
+  attached to items.
+- **Invoice void and Payment update use one QBO client per tool call.** In env
+  mode `getClient()` re-reads `QBO_CREDENTIALS_FILE` on every call, so the
+  paid-invoice guard read and the void POST (and the Payment `CustomerRef` read
+  and its update POST) could have hit different companies if the file changed
+  mid-call. The generator now resolves the client once and passes it to the
+  void `guard` and update `prepare` hooks, which use it for their reads; the
+  write goes through the same client. Credentials are still re-resolved
+  between tool calls.
 - **Tool annotations:** `qbo_attachables_upload` is marked destructive;
   `qbo_navigate` and `qbo_status` are marked read-only.
 

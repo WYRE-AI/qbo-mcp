@@ -42,7 +42,10 @@ export const attachableConfig: EntityConfig = {
   update: { idParam: "attachableId", fields: attachableFields },
 };
 
-/** Transaction/name entities QBO allows an Attachable to be linked to. */
+/**
+ * Transaction, name and Item entities QBO allows an Attachable to be linked
+ * to. Item covers product photos (Intuit's attach-images-and-notes workflow).
+ */
 export const ATTACHABLE_ENTITY_TYPES = [
   "Bill",
   "BillPayment",
@@ -52,6 +55,7 @@ export const ATTACHABLE_ENTITY_TYPES = [
   "Employee",
   "Estimate",
   "Invoice",
+  "Item",
   "JournalEntry",
   "Payment",
   "Purchase",
