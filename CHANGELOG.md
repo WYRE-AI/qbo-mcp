@@ -7,6 +7,10 @@ manually maintained on feature branches and gets folded into the next release.
 
 ## [Unreleased]
 
+### Security
+
+- Bump vite to 6.4.6 (via vitest ^3.2.4) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
+
 ### Fixed
 
 - **Search queries no longer send `ESCAPE` (#71).** QBO's query parser rejects
