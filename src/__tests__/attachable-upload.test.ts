@@ -69,6 +69,21 @@ describe("buildAttachableMetadata", () => {
     expect((meta.AttachableRef as Array<{ IncludeOnSend: boolean }>)[0]?.IncludeOnSend).toBe(false);
   });
 
+  it("attaches a product photo to an Item", () => {
+    const meta = buildAttachableMetadata({
+      fileName: "product-photo.png",
+      contentType: "image/png",
+      attachToType: "Item",
+      attachToId: "5",
+    });
+    expect(meta.AttachableRef).toEqual([
+      {
+        EntityRef: { type: "Item", value: "5" },
+        IncludeOnSend: false,
+      },
+    ]);
+  });
+
   it("includes optional note and category when provided", () => {
     const meta = buildAttachableMetadata({
       fileName: "x.pdf",
