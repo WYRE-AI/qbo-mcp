@@ -103,6 +103,7 @@ manually maintained on feature branches and gets folded into the next release.
   at job start instead of expecting a static `QBO_SANDBOX_ACCESS_TOKEN`
   secret (access tokens expire after 1 hour). Rotated refresh tokens are
   persisted back when a `QBO_CI_SECRETS_PAT` is configured.
+- Release images are now signed with cosign keyless signing (Sigstore, GitHub OIDC), by digest. The release workflow pin moves to `WYRE-AI/reusable-workflows@4c8ca03`, and the caller grants `actions: read` where it was missing. See "Verifying the image" in the README.
 
 ### Fixed
 
