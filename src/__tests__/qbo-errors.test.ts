@@ -35,6 +35,30 @@ const validationFault = JSON.stringify({
   time: "2026-11-20T10:00:00.000-08:00",
 });
 
+const attachableFault = JSON.stringify({
+  AttachableResponse: [
+    {
+      Attachable: { Id: "att-1", Name: "Uploaded receipt" },
+      Fault: {
+        Error: [
+          {
+            Message: "Unsupported file type",
+            code: "6041",
+            Detail: "Do not echo this detail",
+          },
+        ],
+        type: "UnsupportedFileTypeFault",
+      },
+    },
+  ],
+});
+
+const successfulAttachableResponse = JSON.stringify({
+  AttachableResponse: [
+    { Attachable: { Id: "att-1", Name: "Uploaded receipt" } },
+  ],
+});
+
 const authFault = JSON.stringify({
   fault: {
     error: [{ message: "message=AuthenticationFailed; errorCode=003200; statusCode=401", detail: "Token expired: " + SECRET_DETAIL }],
@@ -79,6 +103,17 @@ describe("parseQboFault", () => {
     expect(parseQboFault(authFault).message).toMatch(/AuthenticationFailed/);
   });
 
+  it("reads the first fault from an AttachableResponse", () => {
+    expect(parseQboFault(attachableFault)).toEqual({
+      code: "6041",
+      message: "Unsupported file type",
+    });
+  });
+
+  it("returns an empty fault for a successful AttachableResponse", () => {
+    expect(parseQboFault(successfulAttachableResponse)).toEqual({});
+  });
+
   it("returns an empty fault for non-JSON bodies", () => {
     expect(parseQboFault("<html>nope</html>")).toEqual({});
   });
@@ -116,6 +151,22 @@ describe("intuit_tid capture", () => {
     );
     expect(err.intuitTid).toBe("1-upload-9");
     expect(err.message).not.toContain("boom");
+  });
+
+  it("throws a redacted QboApiError for a multipart AttachableResponse fault", async () => {
+    mockFetch(200, attachableFault, { intuit_tid: "1-upload-fault" });
+    const err = await caught(
+      credentialStore.run(CREDS, () => getClient().postMultipart("upload", new FormData())),
+    );
+
+    expect(err).toBeInstanceOf(QboApiError);
+    expect(err.status).toBe(200);
+    expect(err.intuitTid).toBe("1-upload-fault");
+    expect(err.fault).toEqual({ code: "6041", message: "Unsupported file type" });
+    expect(err.message).toContain("code 6041");
+    expect(err.message).toContain("Unsupported file type");
+    expect(err.message).toContain("intuit_tid: 1-upload-fault");
+    expect(err.message).not.toContain("Do not echo this detail");
   });
 
   it("logs intuit_tid at debug level without logging the body", async () => {

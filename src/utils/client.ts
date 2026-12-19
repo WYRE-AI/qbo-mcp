@@ -61,9 +61,7 @@ interface QboFault {
 export function parseQboFault(responseBody: string): QboFault {
   try {
     const parsed = JSON.parse(responseBody) as Record<string, unknown>;
-    const fault = (parsed.Fault ?? parsed.fault) as
-      | Record<string, unknown>
-      | undefined;
+    const fault = findQboFault(parsed);
     const errors = (fault?.Error ?? fault?.error) as
       | Record<string, unknown>[]
       | undefined;
@@ -84,6 +82,31 @@ export function parseQboFault(responseBody: string): QboFault {
   } catch {
     return {};
   }
+}
+
+function findQboFault(value: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const fault = findQboFault(entry);
+      if (fault) return fault;
+    }
+    return undefined;
+  }
+
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const fault = record.Fault ?? record.fault;
+  const responses = record.AttachableResponse;
+  if (Array.isArray(responses)) {
+    for (const response of responses) {
+      const responseFault = findQboFault(response);
+      if (responseFault) return responseFault;
+    }
+  }
+  if (fault && typeof fault === "object") {
+    return fault as Record<string, unknown>;
+  }
+  return undefined;
 }
 
 /**
@@ -161,11 +184,12 @@ async function handleResponse(
   // Handle 204 No Content
   if (response.status === 204) return null;
 
-  // Intuit can return HTTP 200 with a top-level `Fault`. Treat it as an error
-  // so its `Detail` never reaches tool output.
+  // Intuit can return a top-level fault or an `AttachableResponse` fault. Treat
+  // it as an error so its `Detail` never reaches tool output.
   const text = await response.text();
   const parsed = JSON.parse(text) as Record<string, unknown> | null;
-  if (parsed && (parsed.Fault || parsed.fault)) {
+  const fault = findQboFault(parsed);
+  if (parsed && fault) {
     throw new QboApiError(response.status, method, path, intuitTid, parseQboFault(text));
   }
   return parsed;
