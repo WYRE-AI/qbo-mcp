@@ -33,24 +33,7 @@ import {
   createMcpServer,
   resolveGatewayCredentials,
 } from "./mcp-server.js";
-import { verifyS2sHeader, S2S_HEADER } from "./s2s-verify.js";
-
-/**
- * Public example values. A copied placeholder must not verify as a real
- * secret. Matched case-insensitively after trim. Never log the value.
- */
-const KNOWN_PLACEHOLDER_SECRETS = new Set([
-  "replace-with-a-real-secret",
-  "your-s2s-secret",
-  "your-secret",
-  "changeme",
-  "change-me",
-  "placeholder",
-  "secret",
-  "example",
-  "replace-me",
-  "s2s-secret",
-]);
+import { verifyS2sHeader, S2S_HEADER, KNOWN_PLACEHOLDER_SECRETS } from "./s2s-verify.js";
 
 const LOOPBACK_HOST = "127.0.0.1";
 

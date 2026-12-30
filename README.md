@@ -10,8 +10,6 @@ Model Context Protocol (MCP) server for the [QuickBooks Online Accounting API](h
 
 [![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/WYRE-AI/qbo-mcp/tree/main)
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/WYRE-AI/qbo-mcp)
-
 > **Note on registry auth:** This server depends only on public npm packages, so the Cloudflare and DigitalOcean cloud builders install its dependencies anonymously — no token is required for one-click deploy. (If a future release adds a private `@wyre-ai/*` dependency, you would supply a GitHub PAT with `read:packages` as a build variable — `NODE_AUTH_TOKEN` for Cloudflare Workers, a build-time `GITHUB_TOKEN` secret for DigitalOcean.)
 >
 > **Installing the published package:** The released package is published to the [GitHub Packages](https://github.com/WYRE-AI/qbo-mcp/pkgs/npm/qbo-mcp) npm registry, which requires authentication on every install (even for public packages). To install it, authenticate npm to `npm.pkg.github.com` with a GitHub PAT that has `read:packages`:
@@ -20,6 +18,46 @@ Model Context Protocol (MCP) server for the [QuickBooks Online Accounting API](h
 > export NODE_AUTH_TOKEN=$(gh auth token)
 > npm install @wyre-ai/qbo-mcp
 > ```
+
+## Deployment models
+
+### Behind Conduit (supported)
+
+Conduit runs `qbo-mcp` as a container sidecar and calls it through the Conduit gateway.
+The gateway signs every `/mcp` request with `X-Gateway-S2S`. Each sidecar receives its
+own `CONDUIT_S2S_SECRET`. This is the supported production path.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http` and provide a real `CONDUIT_S2S_SECRET`. The image defaults
+to `AUTH_MODE=gateway`, which reads `X-Qbo-Access-Token` and `X-Qbo-Realm-Id` from
+each request. Set `AUTH_MODE=env` to use `QBO_ACCESS_TOKEN` and `QBO_REALM_ID` instead.
+Both modes require a valid `X-Gateway-S2S` header signed with `CONDUIT_S2S_SECRET`
+on every `/mcp` request.
+
+The Node HTTP server refuses to start without a secret. For local development only,
+`MCP_ALLOW_INSECURE_DEV=1` permits an empty secret and forces the listener to
+`127.0.0.1`. Known placeholders always prevent startup.
+
+### Self-hosted Cloudflare Worker (not supported for production)
+
+The Worker entry ([`src/worker.ts`](src/worker.ts)) requires `CONDUIT_S2S_SECRET`
+as a Worker secret. Every `/mcp` request except `OPTIONS` preflight must carry a valid
+`X-Gateway-S2S` header signed with that secret, whether `AUTH_MODE` is `env` (the
+default) or `gateway`. A missing, invalid, or expired signature returns 401.
+
+A missing or placeholder secret returns 503 on `/mcp`. For local development only,
+`MCP_ALLOW_INSECURE_DEV=1` permits unsigned requests when the secret is empty or
+unset. Placeholders are always refused. The Deploy to Cloudflare button has been
+removed because the deployment flow does not prompt for `CONDUIT_S2S_SECRET`.
+
+By default the Worker sends no `Access-Control-Allow-Origin` header. Set
+`CORS_ALLOWED_ORIGINS` to a comma-separated list of exact origins. For a match,
+the Worker echoes the request origin and adds `Vary: Origin`.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
 
 ## Quick Start
 
