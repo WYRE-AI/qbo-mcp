@@ -6,6 +6,7 @@
  * transport the Worker uses in production.
  */
 
+import { createHmac } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import worker, { type Env } from "../worker.js";
 
@@ -14,14 +15,21 @@ const MCP_HEADERS = {
   "Content-Type": "application/json",
 };
 
-async function mcp(body: unknown, env: Env = {}): Promise<Response> {
+async function mcp(
+  body: unknown,
+  env: Env = {},
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  const secret = "worker-test-signing-key-for-local-tests";
+  const timestamp = `t=${Math.floor(Date.now() / 1000)}`;
+  const signature = createHmac("sha256", secret).update(timestamp).digest("hex");
   return worker.fetch(
     new Request("http://worker.local/mcp", {
       method: "POST",
-      headers: MCP_HEADERS,
+      headers: { ...MCP_HEADERS, "X-Gateway-S2S": `${timestamp},v1=${signature}`, ...headers },
       body: JSON.stringify(body),
     }),
-    env,
+    { CONDUIT_S2S_SECRET: secret, ...env },
   );
 }
 
@@ -38,7 +46,7 @@ describe("Cloudflare Worker entrypoint", () => {
       {},
     );
     expect(res.status).toBe(204);
-    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("404s unknown paths", async () => {
@@ -113,23 +121,14 @@ describe("Cloudflare Worker entrypoint", () => {
   });
 
   it("rejects an invalid X-Qbo-Environment header in gateway mode with 400", async () => {
-    const res = await worker.fetch(
-      new Request("http://worker.local/mcp", {
-        method: "POST",
-        headers: {
-          ...MCP_HEADERS,
-          "X-Qbo-Access-Token": "tok",
-          "X-Qbo-Realm-Id": "123",
-          "X-Qbo-Environment": "staging",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 5,
-          method: "tools/list",
-          params: {},
-        }),
-      }),
+    const res = await mcp(
+      { jsonrpc: "2.0", id: 5, method: "tools/list", params: {} },
       { AUTH_MODE: "gateway" },
+      {
+        "X-Qbo-Access-Token": "tok",
+        "X-Qbo-Realm-Id": "123",
+        "X-Qbo-Environment": "staging",
+      },
     );
     expect(res.status).toBe(400);
   });
