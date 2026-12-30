@@ -32,6 +32,38 @@ function post(env: Env, signature?: string, requestOrigin = origin) {
 }
 
 describe("Worker gateway signing", () => {
+  it.each([undefined, "1"])("refuses short secrets with dev=%s", async (flag) => {
+    expect((await post({ CONDUIT_S2S_SECRET: "a".repeat(31), MCP_ALLOW_INSECURE_DEV: flag })).status).toBe(503);
+  });
+
+  it("accepts a signed 32-character secret", async () => {
+    const key = "a".repeat(32);
+    expect((await post({ CONDUIT_S2S_SECRET: key }, sign(key))).status).toBe(200);
+  });
+
+  it("checks signing before rejecting an unknown mode", async () => {
+    const env = { ...configured, AUTH_MODE: "other" };
+    expect((await post(env)).status).toBe(401);
+    const res = await post(env, sign());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid AUTH_MODE: expected "env" or "gateway".' });
+  });
+
+  it.each([undefined, "", "env", "gateway"])("serves valid mode %s", async (AUTH_MODE) => {
+    const headers = new Headers({
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+      "X-Gateway-S2S": sign(),
+      "X-Qbo-Access-Token": "token",
+      "X-Qbo-Realm-Id": "123",
+    });
+    const res = await worker.fetch(new Request("https://worker.local/mcp", {
+      method: "POST", headers,
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    }), { ...configured, AUTH_MODE });
+    expect(res.status).toBe(200);
+  });
+
   it.each([undefined, "env", "gateway"])(
     "refuses a missing secret before creating the server with AUTH_MODE=%s",
     async (mode) => {
@@ -83,6 +115,11 @@ describe("Worker gateway signing", () => {
 });
 
 describe("Worker CORS", () => {
+  it("varies without an Origin header", async () => {
+    const res = await worker.fetch(new Request("https://worker.local/health"), { CORS_ALLOWED_ORIGINS: origin });
+    expect(res.headers.get("Vary")).toBe("Origin");
+  });
+
   it.each([undefined, `https://other.example, ${origin}`])(
     "applies the origin policy to every route with allowlist %s",
     async (CORS_ALLOWED_ORIGINS) => {
@@ -109,5 +146,6 @@ describe("Worker CORS", () => {
   it.each(["https://client.example.other", "*"])("does not echo %s", async (value) => {
     const res = await post({ CORS_ALLOWED_ORIGINS: `${origin}, *` }, undefined, value);
     expect(res.headers.get(allowOrigin)).toBeNull();
+    expect(res.headers.get("Vary")).toBe("Origin");
   });
 });

@@ -47,6 +47,8 @@ export interface Env {
   LOG_LEVEL?: string;
 }
 
+const MIN_S2S_SECRET_LENGTH = 32;
+
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
@@ -65,6 +67,10 @@ function withCors(res: Response, request: Request, env: Env): Response {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
   headers.delete("Access-Control-Allow-Origin");
+  if (env.CORS_ALLOWED_ORIGINS?.trim() &&
+      !headers.get("Vary")?.split(",").some((value) => value.trim().toLowerCase() === "origin")) {
+    headers.append("Vary", "Origin");
+  }
   const origin = request.headers.get("Origin");
   if (
     origin &&
@@ -72,7 +78,7 @@ function withCors(res: Response, request: Request, env: Env): Response {
     env.CORS_ALLOWED_ORIGINS?.split(",").some((entry) => entry.trim() === origin)
   ) {
     headers.set("Access-Control-Allow-Origin", origin);
-    headers.append("Vary", "Origin");
+
   }
   return new Response(res.body, {
     status: res.status,
@@ -103,6 +109,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   if (url.pathname === "/mcp") {
     const secret = env.CONDUIT_S2S_SECRET?.trim() ?? "";
     if (
+      (secret.length > 0 && secret.length < MIN_S2S_SECRET_LENGTH) ||
       KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase()) ||
       (!secret && env.MCP_ALLOW_INSECURE_DEV !== "1")
     ) {
@@ -116,6 +123,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         },
         401,
       );
+    }
+
+    if (env.AUTH_MODE && env.AUTH_MODE !== "env" && env.AUTH_MODE !== "gateway") {
+      return json({ error: 'Invalid AUTH_MODE: expected "env" or "gateway".' }, 400);
     }
 
     const isGatewayMode = (env.AUTH_MODE ?? "env") === "gateway";
