@@ -9,6 +9,8 @@ manually maintained on feature branches and gets folded into the next release.
 
 ### Fixed
 
+- Node HTTP transport refuses to start when CONDUIT_S2S_SECRET is shorter than 32 characters.
+
 - **Search queries no longer send `ESCAPE` (#71).** QBO's query parser rejects
   `LIKE ... ESCAPE '\\'` with `QueryParserError`, so every `*_search` and the
   customer-list name prompt failed even for plain terms. Search SQL is now

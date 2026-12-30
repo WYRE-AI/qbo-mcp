@@ -30,7 +30,8 @@ Behind Conduit, CONDUIT_S2S_SECRET is the per-vendor key Conduit issues, not a s
 
 ### Self-hosted Node container (supported, with S2S)
 
-Set `MCP_TRANSPORT=http` and provide a real `CONDUIT_S2S_SECRET`. The image defaults
+Set `MCP_TRANSPORT=http` and provide a real `CONDUIT_S2S_SECRET` of at least 32
+characters after trimming whitespace. The image defaults
 to `AUTH_MODE=gateway`, which reads `X-Qbo-Access-Token` and `X-Qbo-Realm-Id` from
 each request. Set `AUTH_MODE=env` to use `QBO_ACCESS_TOKEN` and `QBO_REALM_ID` instead.
 Both modes require a valid `X-Gateway-S2S` header signed with `CONDUIT_S2S_SECRET`
@@ -38,7 +39,7 @@ on every `/mcp` request.
 
 The Node HTTP server refuses to start without a secret. For local development only,
 `MCP_ALLOW_INSECURE_DEV=1` permits an empty secret and forces the listener to
-`127.0.0.1`. Known placeholders always prevent startup.
+`127.0.0.1`. Short secrets and known placeholders always prevent startup.
 
 ### Self-hosted Cloudflare Worker (not supported for production)
 
@@ -144,8 +145,8 @@ docker run \
 | `MCP_HTTP_PORT` | No | `8080` | HTTP server port |
 | `MCP_HTTP_HOST` | No | `127.0.0.1` | Bind address when `MCP_TRANSPORT=http`. A configured `CONDUIT_S2S_SECRET` honors this value. The container image sets `0.0.0.0`. Without a secret, `MCP_ALLOW_INSECURE_DEV=1` binds `127.0.0.1` only. |
 | `AUTH_MODE` | No | `env` (image and Compose: `gateway`) | `gateway` or `env`. Gateway mode requires `X-Qbo-Access-Token` and `X-Qbo-Realm-Id` on each `/mcp` request and never falls back to `QBO_*`. `env` uses those variables only after S2S auth succeeds. |
-| `CONDUIT_S2S_SECRET` | Yes for HTTP | — | Service-to-service secret. Generate with `openssl rand -hex 32`. The HTTP server logs an error and exits non-zero when this is empty or a known placeholder (`changeme`, `your-s2s-secret`, `secret`, `placeholder`, and similar public examples). Compose will not start without it. Never commit a real value. The value is never logged. |
-| `MCP_ALLOW_INSECURE_DEV` | No | — | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and forces the listener onto `127.0.0.1` even if `MCP_HTTP_HOST` is a wider address. A known placeholder secret is still refused. |
+| `CONDUIT_S2S_SECRET` | Yes for HTTP | — | Service-to-service secret. Generate with `openssl rand -hex 32`. The HTTP server logs an error and exits non-zero when the trimmed secret is empty, shorter than 32 characters, or a known placeholder (`changeme`, `your-s2s-secret`, `secret`, `placeholder`, and similar public examples). Compose will not start without it. Never commit a real value. The value is never logged. |
+| `MCP_ALLOW_INSECURE_DEV` | No | — | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and forces the listener onto `127.0.0.1` even if `MCP_HTTP_HOST` is a wider address. Short secrets and known placeholders are still refused. |
 | `MCP_BRAND_NAME` | No | — | Brand name shown on the MCP Apps invoice card (card is neutral when unset) |
 | `MCP_BRAND_LOGO_URL` | No | — | Logo URL for the invoice card |
 | `MCP_BRAND_PRIMARY_COLOR` | No | `#2563eb` | Invoice card primary color |
